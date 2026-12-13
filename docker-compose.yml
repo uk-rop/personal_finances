@@ -1,0 +1,20 @@
+services:
+  finances-app:
+    build: .
+    container_name: personal-finances
+    ports:
+      - "${APP_PORT:-8085}:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - SPREADSHEET_ID=${SPREADSHEET_ID:-1Birvf0w942Y7tSrDL6oqDQ_ggQZeYPNpHrGDOZu3N44}
+      - GOOGLE_CREDENTIALS_PATH=${GOOGLE_CREDENTIALS_PATH:-/app/credentials/service_account.json}
+      - CACHE_TTL_SECONDS=${CACHE_TTL_SECONDS:-15}
+      - APP_USERNAME=${APP_USERNAME:-}
+      - APP_PASSWORD=${APP_PASSWORD:-}
+      - TOTP_SECRET=${TOTP_SECRET:-}
+      - SESSION_SECRET=${SESSION_SECRET:-}
+    volumes:
+      - ./credentials:/app/credentials
+    restart: unless-stopped

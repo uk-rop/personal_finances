@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="uk" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#020617" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <link rel="apple-touch-icon" href="/static/icon-192.png" />
+  <title>Personal Finances · Google Sheets DB</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/dark.css" />
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/uk.js"></script>
+  <style>
+    .flatpickr-calendar { background: #0f172a !important; border-color: #334155 !important; }
+    select { color-scheme: dark; }
+    select option { background-color: #0f172a; color: #f1f5f9; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 sm:pb-8 space-y-5 sm:space-y-6">
+    <!-- Top Header -->
+    <header class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 border-b border-slate-800/80 pb-4 sm:pb-5">
+      <div class="flex items-center gap-3 min-w-0">
+        <img src="/static/icon.svg" alt="Personal Finances" class="w-10 h-10 rounded-xl shadow-sm shrink-0" />
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 id="appTitle" class="text-lg sm:text-2xl font-bold tracking-tight text-white truncate">Personal Finances</h1>
+            <span id="modeBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 shrink-0">
+              <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+              Loading...
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5 truncate">Live Google Sheets Dashboard · Двостороння синхронізація</p>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 shrink-0">
+        <div class="grid grid-cols-2 sm:flex items-center gap-2">
+          <!-- File / Year Group -->
+          <div class="flex items-center h-10 bg-slate-900 border border-slate-700/80 rounded-xl overflow-hidden">
+            <select id="spreadsheetSelect" class="h-full flex-1 min-w-0 bg-slate-900 text-slate-100 text-sm px-3 focus:outline-none cursor-pointer">
+            </select>
+            <button id="addFileBtn" title="Додати файл Google Sheets" aria-label="Додати файл" class="h-full px-3 border-l border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition text-sm font-semibold">
+              +
+            </button>
+          </div>
+
+          <!-- Period Group -->
+          <div class="flex items-center h-10 bg-slate-900 border border-slate-700/80 rounded-xl overflow-hidden">
+            <select id="periodSelect" class="h-full flex-1 min-w-0 bg-slate-900 text-slate-100 text-sm px-3 focus:outline-none cursor-pointer">
+            </select>
+            <button id="addSheetBtn" title="Новий аркуш періоду" aria-label="Новий аркуш" class="h-full px-3 border-l border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition text-sm font-semibold">
+              +
+            </button>
+            <a id="openSheetLink" href="#" target="_blank" rel="noopener noreferrer" title="Відкрити в Google Sheets" aria-label="Відкрити в Google Sheets" class="h-full px-2.5 border-l border-slate-800 text-emerald-400 hover:text-emerald-300 hover:bg-slate-800 transition inline-flex items-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
+            </a>
+          </div>
+        </div>
+
+        <!-- Actions Group -->
+        <div class="flex items-center gap-2">
+          <button id="refreshBtn" title="Оновити дані" class="h-10 px-3 text-sm font-medium rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-200 transition inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial">
+            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+            <span>Оновити</span>
+          </button>
+          <button id="addTxBtn" class="h-10 px-4 text-sm font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-950/50 transition inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial">
+            <span>+ Додати витрату</span>
+          </button>
+          <button id="logoutBtn" title="Вийти" aria-label="Вийти" class="h-10 px-3 text-sm font-medium rounded-xl bg-slate-900 hover:bg-rose-950/70 border border-slate-700/80 hover:border-rose-800 text-slate-400 hover:text-rose-300 transition inline-flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Demo Setup Banner (hidden in live mode) -->
+    <div id="demoBanner" class="hidden bg-amber-950/40 border border-amber-700/60 rounded-xl p-4 text-sm text-amber-200">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <p class="font-semibold text-amber-100">Демо-режим (Google Service Account ще не підключено)</p>
+          <p class="mt-1 text-amber-200/90">
+            Зараз зміни зберігаються в пам'яті. Щоб підключити <strong>live Google Sheets DB</strong>:
+            1) Створіть Service Account у Google Cloud (Sheets API) і завантажте ключ у <code class="bg-amber-900/60 px-1.5 py-0.5 rounded">./credentials/service_account.json</code>.
+            2) Поділіться таблицею з email сервіс-акаунту (роль <em>Редактор</em>).
+            3) Перезапустіть контейнер <code class="bg-amber-900/60 px-1.5 py-0.5 rounded">docker compose restart</code>.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="flex gap-1 sm:gap-2 border-b border-slate-800 overflow-x-auto whitespace-nowrap">
+      <button data-tab="period" class="tab-btn px-3 sm:px-4 py-2.5 text-sm font-medium border-b-2 border-emerald-500 text-emerald-400 shrink-0">
+        Поточний період
+      </button>
+      <button data-tab="summary" class="tab-btn px-3 sm:px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 shrink-0">
+        Зведена аналітика (рік)
+      </button>
+      <button data-tab="all-years" class="tab-btn px-3 sm:px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 shrink-0">
+        Аналітика за всі роки
+      </button>
+      <button data-tab="qr" class="tab-btn px-3 sm:px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 shrink-0">
+        NBU QR Оплата
+      </button>
+    </div>
+
+    <!-- PERIOD TAB -->
+    <main id="tab-period" class="space-y-5 sm:space-y-6">
+      <!-- Budget & Pace Alerts -->
+      <div id="budgetAlerts" class="hidden flex flex-wrap gap-2"></div>
+
+      <!-- KPI Cards -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 sm:p-4">
+          <div class="text-[11px] sm:text-xs uppercase tracking-wider text-slate-400">Бюджет</div>
+          <div id="kpiBudget" class="text-lg sm:text-2xl font-bold text-white mt-1">—</div>
+          <div id="kpiPeriodLabel" class="text-[11px] sm:text-xs text-slate-500 mt-1 truncate">—</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 sm:p-4">
+          <div class="text-[11px] sm:text-xs uppercase tracking-wider text-slate-400">Витрачено</div>
+          <div id="kpiSpent" class="text-lg sm:text-2xl font-bold text-rose-400 mt-1">—</div>
+          <div id="kpiSpentPct" class="text-[11px] sm:text-xs text-slate-500 mt-1">—</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 sm:p-4">
+          <div class="text-[11px] sm:text-xs uppercase tracking-wider text-slate-400">Залишок</div>
+          <div id="kpiRemaining" class="text-lg sm:text-2xl font-bold text-emerald-400 mt-1">—</div>
+          <div id="kpiTxCount" class="text-[11px] sm:text-xs text-slate-500 mt-1">—</div>
+        </div>
+        <div id="editTaxesCard" role="button" tabindex="0" class="bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 hover:border-sky-700/70 rounded-xl p-3.5 sm:p-4 cursor-pointer transition">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] sm:text-xs uppercase tracking-wider text-slate-400">Податки / НБУ</span>
+            <span class="text-[11px] text-sky-400">✎ Ред.</span>
+          </div>
+          <div id="kpiTaxes" class="text-lg sm:text-2xl font-bold text-sky-400 mt-1">—</div>
+          <div id="kpiUsd" class="text-[11px] sm:text-xs text-slate-500 mt-1">—</div>
+        </div>
+      </section>
+
+      <!-- Charts -->
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 sm:p-4">
+          <h2 class="text-sm font-semibold text-slate-200 mb-3">Бюджет vs Витрати за категоріями</h2>
+          <div class="h-56 sm:h-72">
+            <canvas id="budgetChart"></canvas>
+          </div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 sm:p-4">
+          <h2 class="text-sm font-semibold text-slate-200 mb-3">Структура витрат</h2>
+          <div class="h-56 sm:h-72 flex items-center justify-center">
+            <canvas id="shareChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- New Reports: Daily Spending & Top Expenses -->
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 sm:p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 class="text-sm font-semibold text-slate-200">Витрати по днях</h2>
+            <div class="flex flex-wrap items-center gap-3 text-xs text-slate-400">
+              <span id="dailyAvgLabel">Середнє/день: —</span>
+              <span id="burnForecastLabel" class="text-sky-400"></span>
+            </div>
+          </div>
+          <div class="h-48 sm:h-56">
+            <canvas id="dailyChart"></canvas>
+          </div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 sm:p-4 flex flex-col">
+          <h2 class="text-sm font-semibold text-slate-200 mb-3">Топ-5 найбільших витрат</h2>
+          <div id="topExpensesList" class="space-y-2.5 flex-1"></div>
+        </div>
+      </section>
+
+      <!-- Categories -->
+      <section class="bg-slate-900/80 border border-slate-800 rounded-xl overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-1">
+          <h2 class="text-sm font-semibold text-slate-200">Ліміти та залишки</h2>
+          <span class="text-xs text-slate-500">Натисніть на бюджет, щоб змінити</span>
+        </div>
+        <div id="categoriesCards" class="md:hidden divide-y divide-slate-800/70"></div>
+        <div class="hidden md:block overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-900 text-xs uppercase text-slate-400 border-b border-slate-800">
+              <tr>
+                <th class="px-4 py-2.5">Код</th>
+                <th class="px-4 py-2.5">Категорія</th>
+                <th class="px-4 py-2.5 text-right">Бюджет</th>
+                <th class="px-4 py-2.5 text-right">Витрачено</th>
+                <th class="px-4 py-2.5 text-right">Залишок</th>
+                <th class="px-4 py-2.5 w-44">Прогрес</th>
+              </tr>
+            </thead>
+            <tbody id="categoriesBody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Transactions -->
+      <section class="bg-slate-900/80 border border-slate-800 rounded-xl overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-800 space-y-2.5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <h2 class="text-sm font-semibold text-slate-200">Транзакції періоду</h2>
+            <div class="grid grid-cols-2 sm:flex items-center gap-2">
+              <input id="txSearch" type="text" placeholder="Пошук..." class="w-full sm:w-auto bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-base sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <select id="txCatFilter" class="w-full sm:w-auto bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-base sm:text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="">Усі категорії</option>
+              </select>
+            </div>
+          </div>
+          <div id="quickAddChips" class="hidden flex flex-wrap items-center gap-1.5"></div>
+        </div>
+        <div id="transactionsCards" class="md:hidden divide-y divide-slate-800/70"></div>
+        <div class="hidden md:block overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-900 text-xs uppercase text-slate-400 border-b border-slate-800">
+              <tr>
+                <th class="px-4 py-2.5">№</th>
+                <th class="px-4 py-2.5">Дата</th>
+                <th class="px-4 py-2.5">Назва</th>
+                <th class="px-4 py-2.5">Категорія</th>
+                <th class="px-4 py-2.5">Підкатегорія</th>
+                <th class="px-4 py-2.5 text-right">Сума</th>
+                <th class="px-4 py-2.5 text-right">Дії</th>
+              </tr>
+            </thead>
+            <tbody id="transactionsBody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- SUMMARY TAB -->
+    <main id="tab-summary" class="hidden space-y-6">
+      <section class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 id="summaryTitle" class="text-sm font-semibold text-slate-200">Динаміка бюджету та витрат</h2>
+          <button id="syncSummaryBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-sky-600 hover:bg-sky-500 text-white transition">
+            ↻ Оновити Зведену аналітику в таблиці
+          </button>
+        </div>
+        <div class="h-80">
+          <canvas id="summaryChart"></canvas>
+        </div>
+      </section>
+
+      <section class="bg-slate-900/80 border border-slate-800 rounded-xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-900 text-xs uppercase text-slate-400 border-b border-slate-800">
+              <tr>
+                <th class="px-4 py-2.5">Період</th>
+                <th class="px-4 py-2.5 text-right">Транзакцій</th>
+                <th class="px-4 py-2.5 text-right">Бюджет</th>
+                <th class="px-4 py-2.5 text-right">Витрати</th>
+                <th class="px-4 py-2.5 text-right">Баланс</th>
+                <th class="px-4 py-2.5 text-right">Податки</th>
+                <th class="px-4 py-2.5 text-right">Курс НБУ</th>
+              </tr>
+            </thead>
+            <tbody id="summaryBody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- ALL YEARS TAB -->
+    <main id="tab-all-years" class="hidden space-y-6">
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 sm:p-4">
+          <div class="text-[11px] sm:text-xs uppercase tracking-wider text-slate-400">Всього витрачено</div>
+          <div id="ayTotalSpent" class="text-lg sm:text-2xl font-bold text-rose-400 mt-1">—</div>
+          <div id="ayMonthsCount" class="text-[11px] sm:text-xs text-slate-500 mt-1">—</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 sm:p-4">
+          <div class="text-[11px] sm:text-xs uppercase tracking-wider text-slate-400">Середнє / міс.</div>
+          <div id="ayAvgMonthly" class="text-lg sm:text-2xl font-bold text-sky-400 mt-1">—</div>
+          <div id="ayTotalTx" class="text-[11px] sm:text-xs text-slate-500 mt-1">—</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 sm:p-4">
+          <div class="text-[11px] sm:text-xs uppercase tracking-wider text-slate-400">Макс. місяць</div>
+          <div id="ayMaxSpent" class="text-lg sm:text-2xl font-bold text-amber-400 mt-1">—</div>
+          <div id="ayMaxPeriod" class="text-[11px] sm:text-xs text-slate-500 mt-1 truncate">—</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 sm:p-4">
+          <div class="text-[11px] sm:text-xs uppercase tracking-wider text-slate-400">Мін. місяць</div>
+          <div id="ayMinSpent" class="text-lg sm:text-2xl font-bold text-emerald-400 mt-1">—</div>
+          <div id="ayMinPeriod" class="text-[11px] sm:text-xs text-slate-500 mt-1 truncate">—</div>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+          <h2 class="text-sm font-semibold text-slate-200 mb-3">Тренд витрат по місяцях (всі роки + 3-міс. середнє)</h2>
+          <div class="h-80">
+            <canvas id="ayTrendChart"></canvas>
+          </div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+          <h2 class="text-sm font-semibold text-slate-200 mb-3">Середні витрати/міс. по роках (YoY)</h2>
+          <div class="h-80">
+            <canvas id="ayYearlyChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Global Search & Category Drill-Down -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
+          <h2 class="text-sm font-semibold text-slate-200">Глобальний пошук (всі роки)</h2>
+          <form id="globalSearchForm" class="flex gap-2">
+            <input id="globalSearchInput" type="text" minlength="2" required placeholder="Напр. стоматологія, шини, АТБ..." class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <button type="submit" class="px-4 py-2 text-sm font-medium rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shrink-0">Знайти</button>
+          </form>
+          <div id="globalSearchMeta" class="text-xs text-slate-400">Введіть слово для пошуку по 2022–2026 рр.</div>
+          <div id="globalSearchResults" class="max-h-64 overflow-y-auto divide-y divide-slate-800/70"></div>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold text-slate-200">Тренд категорії (поточний файл)</h2>
+            <select id="catTrendSelect" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500"></select>
+          </div>
+          <div class="h-64">
+            <canvas id="catTrendChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section class="bg-slate-900/80 border border-slate-800 rounded-xl overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-800">
+          <h2 class="text-sm font-semibold text-slate-200">Порівняння по роках (Year-over-Year)</h2>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-900 text-xs uppercase text-slate-400 border-b border-slate-800">
+              <tr>
+                <th class="px-4 py-2.5">Рік / Файл</th>
+                <th class="px-4 py-2.5 text-right">Місяців</th>
+                <th class="px-4 py-2.5 text-right">Транзакцій</th>
+                <th class="px-4 py-2.5 text-right">Бюджет</th>
+                <th class="px-4 py-2.5 text-right">Витрачено</th>
+                <th class="px-4 py-2.5 text-right">Середнє / міс.</th>
+                <th class="px-4 py-2.5 text-right">Зміна YoY</th>
+              </tr>
+            </thead>
+            <tbody id="ayYearsBody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="bg-slate-900/80 border border-slate-800 rounded-xl overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-800">
+          <h2 class="text-sm font-semibold text-slate-200">Помісячна динаміка та зростання (Month-over-Month)</h2>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-900 text-xs uppercase text-slate-400 border-b border-slate-800">
+              <tr>
+                <th class="px-4 py-2.5">Рік</th>
+                <th class="px-4 py-2.5">Період</th>
+                <th class="px-4 py-2.5 text-right">Витрати (₴)</th>
+                <th class="px-4 py-2.5 text-right">3-міс. тренд</th>
+                <th class="px-4 py-2.5 text-right">Зміна MoM (₴)</th>
+                <th class="px-4 py-2.5 text-right">Зростання MoM (%)</th>
+                <th class="px-4 py-2.5 text-right">Витрати ($)</th>
+              </tr>
+            </thead>
+            <tbody id="ayTimelineBody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- NBU QR PAYMENT TAB -->
+    <main id="tab-qr" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Form -->
+        <section class="bg-slate-900/80 border border-slate-800 rounded-xl p-5 space-y-4">
+          <div>
+            <h2 class="text-base font-semibold text-white">Заповніть форму (NBU QR / BCD 002)</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Для генерування посилання на оплату внесіть реквізити</p>
+          </div>
+          <form id="qrForm" class="space-y-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-400 mb-1">Публічна назва компанії (необов'язково)</label>
+              <input id="qrPublicName" type="text" placeholder="Необов'язково" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-400 mb-1">Юридична назва компанії або ФОП</label>
+              <input id="qrLegalName" type="text" required placeholder="ФОП Білий Роман Олександрович" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-400 mb-1">ЄДРПОУ/РНОКПП</label>
+                <input id="qrTaxId" type="text" required placeholder="3612312838" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm font-mono text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-400 mb-1">IBAN</label>
+                <input id="qrIban" type="text" required placeholder="UA033052990000026007026108335" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm font-mono text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+            </div>
+
+            <!-- Fixed vs Payer Amount Toggle -->
+            <div class="inline-flex rounded-xl bg-slate-950 border border-slate-800 p-1 w-full sm:w-auto">
+              <button type="button" id="qrFixedBtn" class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white transition">
+                Фіксована сума
+              </button>
+              <button type="button" id="qrPayerBtn" class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition">
+                Суму вводить платник
+              </button>
+            </div>
+
+            <div id="qrAmountWrap">
+              <label class="block text-xs font-medium text-slate-400 mb-1">Сума (грн)</label>
+              <input id="qrAmount" type="number" step="0.01" min="0" value="15000" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm font-mono text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-400 mb-1">Призначення платежу</label>
+              <textarea id="qrPurpose" rows="3" required placeholder="Оплата за розробку/налаштування програмного забезпечення згідно з рахунком № __ від ..2026 р. Без ПДВ" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+            </div>
+
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition">
+                Згенерувати QR
+              </button>
+              <button type="button" id="qrSaveBtn" class="px-4 py-2 text-sm font-medium rounded-xl bg-sky-600 hover:bg-sky-500 text-white transition">
+                Зберегти в таблицю
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- QR Preview -->
+        <section class="bg-slate-900/80 border border-slate-800 rounded-xl p-5 flex flex-col items-center justify-center space-y-4">
+          <div id="qrSvgBox" class="bg-white p-4 rounded-2xl shadow-lg w-60 h-60 flex items-center justify-center text-slate-400 text-xs text-center">
+            Натисніть «Згенерувати QR» або оберіть збережений шаблон нижче
+          </div>
+          <div id="qrActions" class="hidden w-full space-y-2.5">
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-[11px] font-mono text-slate-300 break-all max-h-20 overflow-y-auto" id="qrUrlText"></div>
+            <div class="flex flex-wrap justify-center gap-2">
+              <button type="button" id="qrCopyBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-white border border-slate-700">
+                Копіювати посилання
+              </button>
+              <a id="qrOpenLink" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700">
+                Відкрити посилання ↗
+              </a>
+              <button type="button" id="qrDownloadBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400 border border-slate-700">
+                Завантажити SVG
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Saved Requisites -->
+      <section class="bg-slate-900/80 border border-slate-800 rounded-xl overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-200">Збережені реквізити (аркуш «QR Реквізити»)</h2>
+          <span class="text-xs text-slate-500">Натисніть на рядок, щоб підставити у форму</span>
+        </div>
+        <div id="qrSavedList" class="divide-y divide-slate-800/70"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Add / Edit Transaction Modal -->
+  <div id="txModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 id="txModalTitle" class="text-lg font-semibold text-white">Нова витрата</h3>
+        <button id="closeModalBtn" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+
+      <form id="txForm" class="space-y-3">
+        <input type="hidden" id="txRow" />
+        <div class="relative">
+          <label class="block text-xs font-medium text-slate-400 mb-1">Назва</label>
+          <input id="txName" type="text" required autocomplete="off" placeholder="Напр. Сільпо продукти" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <div id="txNameSuggestions" class="hidden absolute left-0 right-0 top-full mt-1 z-50 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-h-48 overflow-y-auto divide-y divide-slate-800/70"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Категорія</label>
+            <select id="txCode" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Сума або формула (грн)</label>
+            <input id="txAmount" type="text" inputmode="decimal" required placeholder="0.00 або 100+250" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm font-mono text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <div id="txAmountPreview" class="text-[11px] text-slate-400 mt-1"></div>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Дата</label>
+          <input id="txDate" type="text" required readonly placeholder="Оберіть дату..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer" />
+        </div>
+        <div class="space-y-2">
+          <label class="block text-xs font-medium text-slate-400">Підкатегорія (опціонально)</label>
+          <select id="txSubcategorySelect" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+          <input id="txSubcategory" type="text" placeholder="Або введіть свою підкатегорію..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3">
+          <button type="button" id="cancelModalBtn" class="px-4 py-2 text-sm rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Скасувати</button>
+          <button type="submit" id="saveTxBtn" class="px-4 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white">Зберегти в таблицю</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Budget Formula Modal -->
+  <div id="budgetModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 id="budgetModalTitle" class="text-lg font-semibold text-white">Редагувати бюджет</h3>
+        <button id="closeBudgetBtn" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <form id="budgetForm" class="space-y-3">
+        <input type="hidden" id="budgetRow" />
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Сума або формула (напр. 1000+2500+(500+300))</label>
+          <input id="budgetInput" type="text" required placeholder="16500 або =1000+2500+(500+300)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm font-mono text-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+        <div id="budgetPreview" class="text-xs text-slate-400">Разом: —</div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Залишок з п/м (L)</label>
+            <input id="budgetCarryover" type="text" placeholder="0" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm font-mono text-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Коментар (N)</label>
+            <input id="budgetComment" type="text" placeholder="Опціонально..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelBudgetBtn" class="px-4 py-2 text-sm rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Скасувати</button>
+          <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-lg bg-sky-600 hover:bg-sky-500 text-white">Зберегти в таблицю</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Taxes Modal -->
+  <div id="taxesModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-semibold text-white">Редагувати податки (ФОП + Церква)</h3>
+        <button id="closeTaxesBtn" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <form id="taxesForm" class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Сума ($)</label>
+            <input id="taxIncomeUsd" type="number" step="0.01" min="0" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Курс НБУ (₴/$)</label>
+            <input id="taxUsdRate" type="number" step="0.0001" min="0" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+        </div>
+        <div class="flex items-end gap-2">
+          <div class="flex-1">
+            <label class="block text-xs font-medium text-slate-400 mb-1">Підтягнути курс НБУ на дату</label>
+            <input id="taxNbuDate" type="text" readonly placeholder="Оберіть дату..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer" />
+          </div>
+          <button type="button" id="fetchNbuBtn" class="h-10 px-3 text-xs font-semibold rounded-lg bg-sky-600/20 hover:bg-sky-600/30 border border-sky-700/60 text-sky-300 shrink-0 transition">
+            ↻ Курс НБУ
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">ЄСВ (грн)</label>
+            <input id="taxEsv" type="number" step="0.01" min="0" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Податок церква (грн)</label>
+            <input id="taxChurch" type="number" step="0.01" min="0" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+        </div>
+        <div id="taxPreview" class="text-xs text-slate-400 bg-slate-950/60 border border-slate-800 rounded-lg p-2.5">—</div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelTaxesBtn" class="px-4 py-2 text-sm rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Скасувати</button>
+          <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-lg bg-sky-600 hover:bg-sky-500 text-white">Зберегти в таблицю</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- New Period Sheet Modal -->
+  <div id="newSheetModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-semibold text-white">Новий аркуш періоду</h3>
+        <button id="closeNewSheetBtn" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <form id="newSheetForm" class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Назва аркуша (DD.MM.YY)</label>
+          <input id="nsTitle" type="text" required placeholder="15.12.26" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Підпис періоду</label>
+          <input id="nsLabel" type="text" placeholder="15.12-14.01" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Копіювати структуру/бюджети з</label>
+          <select id="nsTemplate" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+        </div>
+        <label class="flex items-center gap-2 text-xs text-slate-300 pt-1">
+          <input id="nsCarryover" type="checkbox" class="rounded bg-slate-950 border-slate-700 text-emerald-500 focus:ring-emerald-500" />
+          Перенести залишки категорій у «Залишок з п/м»
+        </label>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelNewSheetBtn" class="px-4 py-2 text-sm rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Скасувати</button>
+          <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white">Створити аркуш</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Google Sheet File Modal -->
+  <div id="newFileModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-semibold text-white">Додати файл Google Sheets</h3>
+        <button id="closeNewFileBtn" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <form id="newFileForm" class="space-y-3">
+        <p class="text-xs text-slate-400">
+          Поділіться таблицею з сервіс-акаунтом (<span class="text-slate-200 font-mono">personal-finances@...</span>) як Редактор і вставте посилання або ID нижче.
+        </p>
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Посилання або Spreadsheet ID</label>
+          <input id="nfUrl" type="text" required placeholder="https://docs.google.com/spreadsheets/d/..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Рік</label>
+            <input id="nfYear" type="text" required placeholder="2027" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Назва</label>
+            <input id="nfLabel" type="text" placeholder="Витрати 2027" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelNewFileBtn" class="px-4 py-2 text-sm rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Скасувати</button>
+          <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white">Підключити файл</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Mobile Floating Add Button -->
+  <button id="fabAddBtn" aria-label="Додати витрату" class="sm:hidden fixed bottom-5 right-5 z-40 w-14 h-14 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-2xl font-bold shadow-xl flex items-center justify-center active:scale-95 transition">
+    +
+  </button>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-5 left-4 right-4 sm:left-auto sm:right-5 z-50 px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg border text-center sm:text-left"></div>
+
+  <script src="/static/app.js?v=20"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>

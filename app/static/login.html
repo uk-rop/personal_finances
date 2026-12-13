@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="uk" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#020617" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <title>Вхід · Personal Finances</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex items-center justify-center p-4">
+  <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-5">
+    <div class="text-center space-y-1.5">
+      <img src="/static/icon.svg" alt="Personal Finances" class="w-12 h-12 rounded-xl mx-auto shadow-md" />
+      <h1 class="text-xl font-bold text-white">Personal Finances</h1>
+      <p class="text-xs text-slate-400">Введіть 6-значний код з Authenticator App</p>
+    </div>
+
+    <form id="loginForm" class="space-y-4">
+      <div>
+        <label for="code" class="block text-xs font-medium text-slate-400 mb-1">Код автентифікатора (2FA)</label>
+        <input
+          id="code"
+          type="text"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          maxlength="6"
+          required
+          autofocus
+          placeholder="000000"
+          class="w-full text-center tracking-[0.4em] text-2xl font-mono bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        />
+      </div>
+
+      <p id="errMsg" class="hidden text-xs text-rose-400 text-center"></p>
+
+      <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition">
+        Увійти
+      </button>
+    </form>
+  </div>
+
+  <script>
+    const form = document.getElementById("loginForm");
+    const codeInput = document.getElementById("code");
+    const errMsg = document.getElementById("errMsg");
+
+    codeInput.addEventListener("input", () => {
+      codeInput.value = codeInput.value.replace(/\D/g, "").slice(0, 6);
+      if (codeInput.value.length === 6) {
+        form.requestSubmit();
+      }
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errMsg.classList.add("hidden");
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: codeInput.value.trim() }),
+      });
+      if (res.ok) {
+        window.location.href = "/";
+      } else {
+        const data = await res.json().catch(() => ({}));
+        errMsg.textContent = data.detail || "Невірний код. Спробуйте ще раз.";
+        errMsg.classList.remove("hidden");
+        codeInput.select();
+      }
+    });
+  </script>
+</body>
+</html>
