@@ -12,6 +12,8 @@ Open **http://localhost:8085** in your browser.
 
 > Without Google credentials, the app starts in **Demo Mode** (in-memory) so you can inspect the UI immediately.
 
+The last date selected in the expense form is remembered in the browser, even if you don't save the expense. Use **+1 день** next to the date to advance it by one day.
+
 ## Connect Live Google Sheets DB
 
 1. Open [Google Cloud Console](https://console.cloud.google.com/) and create (or select) a project.

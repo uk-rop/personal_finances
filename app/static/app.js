@@ -758,9 +758,9 @@ function openModal(tx = null) {
   el("txNameSuggestions").classList.add("hidden");
   el("txCode").value = tx ? String(tx.code) : "4";
   el("txAmount").value = tx ? (tx.amount_formula || tx.amount) : "";
-  const dateStr = normalizeDateForInput(tx ? tx.date : "");
+  const dateStr = normalizeDateForInput(tx ? tx.date : localStorage.getItem("pf_last_expense_date"));
   if (datePicker) {
-    datePicker.setDate(dateStr, true);
+    datePicker.setDate(dateStr);
   } else {
     el("txDate").value = dateStr;
   }
@@ -960,6 +960,26 @@ el("txCatFilter").addEventListener("change", () => {
 });
 
 el("txAmount").addEventListener("input", updateTxAmountPreview);
+el("txDate").addEventListener("change", () => {
+  if (el("txDate").value) {
+    localStorage.setItem("pf_last_expense_date", el("txDate").value);
+  }
+});
+el("txNextDayBtn").addEventListener("click", () => {
+  const date = new Date(`${el("txDate").value}T12:00:00`);
+  if (Number.isNaN(date.getTime())) {
+    showToast("Оберіть дату", true);
+    return;
+  }
+  date.setDate(date.getDate() + 1);
+  const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  if (datePicker) {
+    datePicker.setDate(dateStr, true);
+  } else {
+    el("txDate").value = dateStr;
+    el("txDate").dispatchEvent(new Event("change", { bubbles: true }));
+  }
+});
 el("txName").addEventListener("input", () => {
   const q = el("txName").value.trim().toLowerCase();
   renderNameSuggestions(q);
